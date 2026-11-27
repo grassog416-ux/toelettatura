@@ -1,0 +1,6 @@
+{
+  "name": "Animal World Catania",
+  "description": "Toelettatura professionale per cani e gatti a Catania, accessori e alimenti per animali domestici. Prenota online il tuo appuntamento.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
