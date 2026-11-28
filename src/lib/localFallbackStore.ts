@@ -34,6 +34,8 @@ import {
   addDaysISO,
   getDateWeekday,
   getRomeTodayISO,
+  normalizeItalianPhone,
+  romeDateTimeToISO,
   validateItalianPhone,
 } from './formatters';
 
@@ -58,7 +60,8 @@ interface LocalDbState {
 }
 
 function getInitialState(): LocalDbState {
-  return {
+  // Cloned so that later mutations never alter the shared DEFAULT_* constants
+  return structuredClone({
     business_info: DEFAULT_BUSINESS_INFO,
     booking_rules: DEFAULT_BOOKING_RULES,
     about_content: DEFAULT_ABOUT_CONTENT,
@@ -74,7 +77,7 @@ function getInitialState(): LocalDbState {
     product_categories: DEFAULT_PRODUCT_CATEGORIES,
     products: [],
     stock_movements: [],
-  };
+  });
 }
 
 function loadState(): LocalDbState {
@@ -92,7 +95,7 @@ function saveState(state: LocalDbState) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Ignore storage quota errors in restricted environments
+    throw new Error('Impossibile salvare i dati nel browser: spazio esaurito o archiviazione bloccata.');
   }
 }
 
@@ -101,14 +104,6 @@ function uuid(): string {
     return crypto.randomUUID();
   }
   return `id-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-function toRomeOffsetIso(dateStr: string, timeStr: string): string {
-  // Construct local date string in Europe/Rome approximation safely via Date
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const [hh, mm] = timeStr.split(':').map(Number);
-  const dt = new Date(y, m - 1, d, hh, mm, 0, 0);
-  return dt.toISOString();
 }
 
 function timeToMinutes(t: string): number {
@@ -164,7 +159,7 @@ export const localFallbackStore = {
       let cursor = openM;
       while (cursor + duration <= closeM) {
         const slotTime = minutesToTime(cursor);
-        const startIso = toRomeOffsetIso(dateStr, slotTime);
+        const startIso = romeDateTimeToISO(dateStr, slotTime);
         const endIso = new Date(new Date(startIso).getTime() + duration * 60000).toISOString();
 
         const overlap = activeAppts.filter(
@@ -202,7 +197,9 @@ export const localFallbackStore = {
 
     // Rate limit max 5 per phone in 24h
     const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
-    const existingCustomer = s.customers.find((c) => c.phone === phoneCheck.normalized);
+    const existingCustomer = s.customers.find(
+      (c) => normalizeItalianPhone(c.phone) === phoneCheck.normalized
+    );
     if (existingCustomer) {
       const recentCount = s.appointments.filter(
         (a) => a.customer_id === existingCustomer.id && new Date(a.created_at).getTime() >= dayAgo
@@ -378,17 +375,18 @@ export const localFallbackStore = {
   upsertCustomerWithPets(
     customer: Partial<Customer> & { owner_name: string; phone: string },
     pets: Array<Partial<Pet> & { name: string }>
-  ): Customer {
+  ): { id: string; petIds: string[] } {
     const s = loadState();
-    const phoneCheck = validateItalianPhone(customer.phone);
-    const cleanPhone = phoneCheck.normalized || customer.phone.trim();
+    const cleanPhone = normalizeItalianPhone(customer.phone) || customer.phone.trim();
+    const samePhone = (c: Customer) => (normalizeItalianPhone(c.phone) || c.phone) === cleanPhone;
 
     let savedCust: Customer;
+    let reactivated = false;
     if (customer.id) {
       const idx = s.customers.findIndex((c) => c.id === customer.id);
       if (idx === -1) throw new Error('Cliente non trovato.');
       const duplicate = s.customers.find(
-        (c) => c.phone === cleanPhone && c.id !== customer.id && !c.deleted_at
+        (c) => samePhone(c) && c.id !== customer.id && !c.deleted_at
       );
       if (duplicate) throw new Error('Esiste già un cliente con questo numero di telefono.');
       s.customers[idx] = {
@@ -400,11 +398,12 @@ export const localFallbackStore = {
       };
       savedCust = s.customers[idx];
     } else {
-      const existing = s.customers.find((c) => c.phone === cleanPhone);
+      const existing = s.customers.find(samePhone);
       if (existing && !existing.deleted_at) {
         throw new Error('Esiste già un cliente con questo numero di telefono.');
       }
       if (existing && existing.deleted_at) {
+        reactivated = true;
         existing.deleted_at = null;
         existing.owner_name = customer.owner_name.trim();
         existing.email = customer.email?.trim() || null;
@@ -457,9 +456,12 @@ export const localFallbackStore = {
         });
       }
     }
-    s.pets = s.pets.filter((p) => p.customer_id !== savedCust.id || keepIds.has(p.id));
+    // A reactivated card keeps its old pets (and their history)
+    if (!reactivated) {
+      s.pets = s.pets.filter((p) => p.customer_id !== savedCust.id || keepIds.has(p.id));
+    }
     saveState(s);
-    return savedCust;
+    return { id: savedCust.id, petIds: [...keepIds] };
   },
 
   softDeleteCustomer(id: string) {
@@ -476,7 +478,9 @@ export const localFallbackStore = {
     if (prod.id) {
       const idx = s.products.findIndex((p) => p.id === prod.id);
       if (idx !== -1) {
-        s.products[idx] = { ...s.products[idx], ...prod };
+        // Stock changes only through movements, never from the edit form
+        const { quantity: _ignored, ...changes } = prod;
+        s.products[idx] = { ...s.products[idx], ...changes };
       }
     } else {
       const newId = uuid();
@@ -524,13 +528,11 @@ export const localFallbackStore = {
     const pIdx = s.products.findIndex((p) => p.id === productId);
     if (pIdx === -1) throw new Error('Prodotto non trovato.');
     const q = Number(quantity);
-    if (type === 'in') {
-      s.products[pIdx].quantity = Math.max(0, Number(s.products[pIdx].quantity) + Math.abs(q));
-    } else if (type === 'out') {
-      s.products[pIdx].quantity = Math.max(0, Number(s.products[pIdx].quantity) - Math.abs(q));
-    } else {
-      s.products[pIdx].quantity = Math.max(0, q);
-    }
+    const current = Number(s.products[pIdx].quantity);
+    const next =
+      type === 'in' ? current + Math.abs(q) : type === 'out' ? current - Math.abs(q) : q;
+    // Rounded to 2 decimals like numeric(10,2) in the database
+    s.products[pIdx].quantity = Math.max(0, Math.round(next * 100) / 100);
     s.stock_movements.unshift({
       id: uuid(),
       product_id: productId,
@@ -564,6 +566,11 @@ export const localFallbackStore = {
 
   deleteService(id: string) {
     const s = loadState();
+    if (s.appointment_services.some((x) => x.service_id === id)) {
+      throw new Error(
+        'Questo servizio è usato in alcuni appuntamenti e non può essere eliminato. Disattivalo da "Modifica".'
+      );
+    }
     s.services = s.services.filter((x) => x.id !== id);
     saveState(s);
   },

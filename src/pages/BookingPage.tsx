@@ -68,7 +68,9 @@ export function BookingPage() {
     return minDateISO;
   }, [todayISO, minDateISO, businessHours, closedDays]);
 
-  const [selectedDate, setSelectedDate] = useState(defaultOpenDate);
+  // Until the user picks a date, follow the default (hours and closures load asynchronously)
+  const [pickedDate, setSelectedDate] = useState<string | null>(null);
+  const selectedDate = pickedDate ?? defaultOpenDate;
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState('');
@@ -151,6 +153,9 @@ export function BookingPage() {
   useEffect(() => {
     if (step !== 3 || !selectedDate || dateClosedInfo || totalDuration <= 0) {
       setSlots([]);
+      setSlotsLoading(false);
+      // On step 3 a closed date must also drop the previously chosen time
+      if (step === 3) setSelectedSlot(null);
       return;
     }
     let cancelled = false;
@@ -312,44 +317,78 @@ export function BookingPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-      <div className="mb-8">
-        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-2">
-          Prenota un appuntamento
-        </h1>
-        <p className="text-sm sm:text-base text-slate-600">
-          Completa i 4 passaggi per inviare la tua richiesta di toelettatura.
-        </p>
-      </div>
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-14 grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-8 lg:gap-12 items-start">
+      {/* Side column: title, vertical steps and live summary */}
+      <aside className="lg:sticky lg:top-28 space-y-6">
+        <div>
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-teal-950 tracking-tight mb-2">
+            Prenota un appuntamento
+          </h1>
+          <p className="text-sm text-slate-600">
+            Completa i 4 passaggi per inviare la tua richiesta di toelettatura.
+          </p>
+        </div>
 
-      {/* Stepper indicator */}
-      <nav aria-label="Avanzamento prenotazione" className="mb-8">
-        <ol className="grid grid-cols-4 gap-2">
-          {STEPS.map((s) => {
-            const active = step === s.num;
-            const done = step > s.num;
-            return (
-              <li
-                key={s.num}
-                className={`rounded-xl border px-3 py-2.5 text-center transition-colors ${
-                  active
-                    ? 'bg-teal-700 border-teal-700 text-white'
-                    : done
-                      ? 'bg-teal-50 border-teal-200 text-teal-900'
-                      : 'bg-white border-slate-200 text-slate-500'
-                }`}
-              >
-                <div className="text-xs font-bold tabular-nums">Passo {s.num}</div>
-                <div className="text-xs font-medium truncate">{s.label}</div>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
+        <nav aria-label="Avanzamento prenotazione">
+          <ol className="flex lg:flex-col gap-2 lg:gap-5">
+            {STEPS.map((s) => {
+              const active = step === s.num;
+              const done = step > s.num;
+              return (
+                <li
+                  key={s.num}
+                  aria-current={active ? 'step' : undefined}
+                  className="flex-1 flex flex-col lg:flex-row items-center gap-1.5 lg:gap-3"
+                >
+                  <span
+                    className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-sm font-bold tabular-nums transition-colors ${
+                      active
+                        ? 'bg-teal-900 text-white'
+                        : done
+                          ? 'bg-leaf text-teal-950'
+                          : 'bg-white border border-slate-300 text-slate-500'
+                    }`}
+                  >
+                    {done ? <Check className="w-4 h-4" aria-hidden="true" /> : s.num}
+                  </span>
+                  <span
+                    className={`text-xs lg:text-sm text-center lg:text-left font-semibold ${
+                      active ? 'text-slate-900' : 'text-slate-500'
+                    }`}
+                  >
+                    {s.label}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+
+        {chosenServices.length > 0 && (
+          <div className="hidden lg:block rounded-3xl bg-teal-900 text-white p-5 text-sm space-y-3">
+            <div className="font-bold text-leaf">La tua richiesta</div>
+            <ul className="space-y-1">
+              {chosenServices.map((s) => (
+                <li key={s.id}>{s.name}</li>
+              ))}
+            </ul>
+            <div className="border-t border-white/15 pt-3 tabular-nums">
+              Durata: {formatDurationIT(totalDuration)}
+              {selectedSlot && !dateClosedInfo && (
+                <div className="mt-1 font-semibold">
+                  {formatDateIT(selectedDate)} alle {selectedSlot.slot_time}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </aside>
+
+      <div className="min-w-0">
 
       {/* Step 1: Servizio */}
       {step === 1 && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 space-y-6">
+        <div className="bg-white rounded-[2rem] p-5 sm:p-10 space-y-6">
           <div>
             <h2 className="font-display text-xl font-bold text-slate-900">
               1. Scegli uno o più servizi
@@ -360,6 +399,15 @@ export function BookingPage() {
           </div>
 
           <div className="space-y-3">
+            {services.length === 0 && (
+              <p className="text-sm text-slate-600">
+                Servizi non disponibili al momento. Chiamaci al{' '}
+                <a href={buildTelHref(businessInfo.phone)} className="font-semibold text-teal-800 underline">
+                  {businessInfo.phone}
+                </a>
+                .
+              </p>
+            )}
             {services.map((srv) => {
               const checked = selectedServiceIds.includes(srv.id);
               return (
@@ -415,7 +463,7 @@ export function BookingPage() {
               type="button"
               disabled={selectedServiceIds.length === 0}
               onClick={() => setStep(2)}
-              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm transition-colors"
+              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-teal-900 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm transition-colors"
             >
               Continua
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -426,7 +474,7 @@ export function BookingPage() {
 
       {/* Step 2: Animale */}
       {step === 2 && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 space-y-6">
+        <div className="bg-white rounded-[2rem] p-5 sm:p-10 space-y-6">
           <div>
             <h2 className="font-display text-xl font-bold text-slate-900">
               2. Dati del tuo animale
@@ -546,7 +594,7 @@ export function BookingPage() {
             <button
               type="button"
               onClick={() => setStep(3)}
-              className="min-h-[48px] inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm"
+              className="min-h-[48px] inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-teal-900 hover:bg-teal-700 text-white font-semibold text-sm"
             >
               Scegli data e ora
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -557,7 +605,7 @@ export function BookingPage() {
 
       {/* Step 3: Data e Orario */}
       {step === 3 && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 space-y-6">
+        <div className="bg-white rounded-[2rem] p-5 sm:p-10 space-y-6">
           <div>
             <h2 className="font-display text-xl font-bold text-slate-900">
               3. Scegli data e orario
@@ -685,7 +733,7 @@ export function BookingPage() {
               type="button"
               disabled={!selectedSlot}
               onClick={() => setStep(4)}
-              className="min-h-[48px] inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm"
+              className="min-h-[48px] inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-teal-900 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm"
             >
               Inserisci i tuoi dati
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -698,7 +746,7 @@ export function BookingPage() {
       {step === 4 && (
         <form
           onSubmit={handleConfirmBooking}
-          className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 space-y-6"
+          className="bg-white rounded-[2rem] p-5 sm:p-10 space-y-6"
         >
           <div>
             <h2 className="font-display text-xl font-bold text-slate-900">
@@ -827,13 +875,14 @@ export function BookingPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 text-white font-semibold text-sm transition-colors"
+              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-teal-900 hover:bg-teal-700 disabled:opacity-50 text-white font-semibold text-sm transition-colors"
             >
               {submitting ? 'Invio in corso...' : 'Conferma prenotazione'}
             </button>
           </div>
         </form>
       )}
+      </div>
     </div>
   );
 }

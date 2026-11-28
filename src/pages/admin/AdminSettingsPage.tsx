@@ -3,6 +3,7 @@ import { Lock, Save, Upload } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { saveAdminSetting, uploadLogoFile } from '../../lib/api';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
+import { showError } from '../../lib/formatters';
 import { AboutContent, BookingRules, BusinessInfo } from '../../types';
 
 export function AdminSettingsPage() {
@@ -19,11 +20,13 @@ export function AdminSettingsPage() {
   const [pwMessage, setPwMessage] = useState('');
   const [pwError, setPwError] = useState('');
 
-  useEffect(() => {
-    setInfo(businessInfo);
-    setRules(bookingRules);
-    setAbout(aboutContent);
-  }, [businessInfo, bookingRules, aboutContent]);
+  // Compared by content: reloading one section must not discard unsaved edits in the others
+  const infoKey = JSON.stringify(businessInfo);
+  const rulesKey = JSON.stringify(bookingRules);
+  const aboutKey = JSON.stringify(aboutContent);
+  useEffect(() => setInfo(businessInfo), [infoKey]);
+  useEffect(() => setRules(bookingRules), [rulesKey]);
+  useEffect(() => setAbout(aboutContent), [aboutKey]);
 
   const handleSaveAll = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,6 +40,8 @@ export function AdminSettingsPage() {
       ]);
       await refreshPublicData();
       setSavedMessage('Impostazioni salvate con successo.');
+    } catch (err) {
+      showError(err);
     } finally {
       setSaving(false);
     }
@@ -52,8 +57,12 @@ export function AdminSettingsPage() {
       setInfo(updated);
       await saveAdminSetting('business_info', updated);
       await refreshPublicData();
+    } catch (err) {
+      showError(err);
     } finally {
       setLogoUploading(false);
+      // Allows selecting the same file again
+      e.target.value = '';
     }
   };
 

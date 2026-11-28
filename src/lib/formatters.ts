@@ -87,21 +87,44 @@ export function getDateWeekday(isoDate: string): number {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
+// Same rule as public.normalize_phone() in supabase/schema.sql: the Italian prefix is
+// removed so that "+39 333 1234567" and "333 1234567" identify the same customer.
+export function normalizeItalianPhone(raw: string): string {
+  return raw.replace(/[^0-9+]/g, '').replace(/^(\+39|0039|39(?=\d{9,}))/, '');
+}
+
 export function validateItalianPhone(raw: string): { valid: boolean; normalized: string } {
-  const cleaned = raw.replace(/[\s().-]/g, '');
-  const normalized = cleaned.replace(/[^0-9+]/g, '');
-  const digitsOnly = normalized.replace(/[^0-9]/g, '');
-  // Italian landline (0...) or mobile (3...) with optional +39 / 0039 prefix
-  const withoutPrefix = digitsOnly.startsWith('0039')
-    ? digitsOnly.slice(4)
-    : digitsOnly.startsWith('39') && digitsOnly.length > 10
-      ? digitsOnly.slice(2)
-      : digitsOnly;
-  const valid =
-    withoutPrefix.length >= 8 &&
-    withoutPrefix.length <= 11 &&
-    (withoutPrefix.startsWith('0') || withoutPrefix.startsWith('3'));
+  const normalized = normalizeItalianPhone(raw);
+  // Italian landline (0...) or mobile (3...)
+  const valid = /^[03]\d{7,10}$/.test(normalized);
   return { valid, normalized };
+}
+
+// Converts a salon wall-clock time (Europe/Rome) to UTC, whatever the device timezone is.
+export function romeDateTimeToISO(date: string, time: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const [hh, mm] = time.split(':').map(Number);
+  const wallClock = Date.UTC(y, m - 1, d, hh, mm);
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: ROME_TIMEZONE,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const offsetAt = (instant: number) => {
+    const parts = formatter.formatToParts(new Date(instant));
+    const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+    return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute')) - instant;
+  };
+  const firstGuess = wallClock - offsetAt(wallClock);
+  return new Date(wallClock - offsetAt(firstGuess)).toISOString();
+}
+
+export function showError(err: unknown, fallback = 'Operazione non riuscita. Riprova.') {
+  window.alert(err instanceof Error && err.message ? err.message : fallback);
 }
 
 export function buildTelHref(phone: string): string {
@@ -110,8 +133,15 @@ export function buildTelHref(phone: string): string {
 }
 
 export function buildWhatsAppHref(number: string, text?: string): string {
-  const digits = number.replace(/[^0-9]/g, '');
-  const intl = digits.startsWith('39') ? digits : `39${digits}`;
+  const cleaned = number.replace(/[^0-9+]/g, '');
+  // Mobile numbers such as 392 1234567 start with "39" but still need the country code.
+  const intl = cleaned.startsWith('+')
+    ? cleaned.slice(1)
+    : cleaned.startsWith('00')
+      ? cleaned.slice(2)
+      : /^39\d{9,}$/.test(cleaned)
+        ? cleaned
+        : `39${cleaned}`;
   const base = `https://wa.me/${intl}`;
   return text ? `${base}?text=${encodeURIComponent(text)}` : base;
 }
@@ -140,6 +170,14 @@ export function groupBusinessHoursByWeekday(hours: BusinessHour[]) {
   });
 }
 
+export function formatTodayOpening(hours: BusinessHour[], closedDays: { date: string }[]): string {
+  const today = getRomeTodayISO();
+  if (closedDays.some((d) => d.date === today)) return 'Oggi chiuso';
+  const weekday = getDateWeekday(today);
+  const row = groupBusinessHoursByWeekday(hours).find((r) => r.weekday === weekday);
+  return !row || row.ranges.length === 0 ? 'Oggi chiuso' : `Oggi ${row.formatted}`;
+}
+
 export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, { label: string; className: string }> = {
   pending: { label: 'In attesa', className: 'bg-amber-50 text-amber-800 border-amber-200' },
   confirmed: { label: 'Confermato', className: 'bg-teal-50 text-teal-800 border-teal-200' },
@@ -159,6 +197,10 @@ export function downloadICSFile(params: {
   const toIcsDate = (iso: string) =>
     new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 
+  // RFC 5545: backslash, comma, semicolon and newlines must be escaped in text values
+  const escapeText = (value: string) =>
+    value.replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\r?\n/g, '\\n');
+
   const content = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -169,9 +211,9 @@ export function downloadICSFile(params: {
     `DTSTAMP:${toIcsDate(new Date().toISOString())}`,
     `DTSTART:${toIcsDate(params.startIso)}`,
     `DTEND:${toIcsDate(params.endIso)}`,
-    `SUMMARY:${params.title}`,
-    `DESCRIPTION:${params.description.replace(/\n/g, '\\n')}`,
-    `LOCATION:${params.location}`,
+    `SUMMARY:${escapeText(params.title)}`,
+    `DESCRIPTION:${escapeText(params.description)}`,
+    `LOCATION:${escapeText(params.location)}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
@@ -189,7 +231,9 @@ export function downloadICSFile(params: {
 
 export function exportToCSV(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
   const escape = (val: string | number | null | undefined) => {
-    const s = val === null || val === undefined ? '' : String(val);
+    let s = val === null || val === undefined ? '' : String(val);
+    // Neutralize spreadsheet formulas typed into public forms (CSV injection)
+    if (typeof val === 'string' && /^([=@\t\r]|[+-](?![\d\s]+$))/.test(s)) s = `'${s}`;
     if (s.includes(';') || s.includes('"') || s.includes('\n')) {
       return `"${s.replace(/"/g, '""')}"`;
     }
@@ -231,6 +275,9 @@ export async function compressImageFile(file: File, maxDimension = 1400, quality
         reject(new Error('Impossibile elaborare l’immagine.'));
         return;
       }
+      // JPEG has no transparency: without a white background transparent PNGs turn black
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
       ctx.drawImage(img, 0, 0, width, height);
       canvas.toBlob(
         (blob) => {

@@ -13,6 +13,7 @@ import {
   formatDateIT,
   formatDurationIT,
   formatShortTime,
+  showError,
   WEEKDAY_NAMES_IT,
   WEEKDAY_ORDER,
 } from '../../lib/formatters';
@@ -48,6 +49,8 @@ export function AdminServicesHoursPage() {
   const [closedReason, setClosedReason] = useState('');
   const [closedError, setClosedError] = useState('');
 
+  // Compared by content: reloading other data must not discard unsaved hour edits
+  const hoursKey = JSON.stringify(businessHours);
   useEffect(() => {
     setRanges(
       businessHours.map((h) => ({
@@ -56,7 +59,7 @@ export function AdminServicesHoursPage() {
         close_time: formatShortTime(h.close_time),
       }))
     );
-  }, [businessHours]);
+  }, [hoursKey]);
 
   const openNewService = () => {
     setEditingService(null);
@@ -95,14 +98,20 @@ export function AdminServicesHoursPage() {
       });
       await refreshPublicData();
       setSrvModalOpen(false);
+    } catch (err) {
+      showError(err);
     } finally {
       setSrvSaving(false);
     }
   };
 
   const handleDeleteService = async (id: string) => {
-    await deleteAdminService(id);
-    await refreshPublicData();
+    try {
+      await deleteAdminService(id);
+      await refreshPublicData();
+    } catch (err) {
+      showError(err);
+    }
   };
 
   const addRangeForDay = (weekday: number) => {
@@ -118,11 +127,32 @@ export function AdminServicesHoursPage() {
   };
 
   const handleSaveHours = async () => {
-    setHoursSaving(true);
     setHoursSavedMsg('');
+    const invalid = ranges.find(
+      (r, i) =>
+        !r.open_time ||
+        !r.close_time ||
+        r.close_time <= r.open_time ||
+        ranges.some(
+          (o, j) =>
+            i !== j &&
+            o.weekday === r.weekday &&
+            o.open_time < r.close_time &&
+            o.close_time > r.open_time
+        )
+    );
+    if (invalid) {
+      showError(
+        new Error(
+          `Controlla le fasce di ${WEEKDAY_NAMES_IT[invalid.weekday]}: la chiusura deve seguire l’apertura e le fasce non possono sovrapporsi.`
+        )
+      );
+      return;
+    }
+    setHoursSaving(true);
     try {
-      const payload = ranges
-        .filter((r) => r.open_time && r.close_time && r.close_time > r.open_time)
+      const payload = [...ranges]
+        .sort((a, b) => a.weekday - b.weekday || a.open_time.localeCompare(b.open_time))
         .map((r, idx) => ({
           weekday: r.weekday,
           open_time: r.open_time,
@@ -132,6 +162,8 @@ export function AdminServicesHoursPage() {
       await replaceAdminBusinessHours(payload);
       await refreshPublicData();
       setHoursSavedMsg('Orari aggiornati correttamente.');
+    } catch (err) {
+      showError(err);
     } finally {
       setHoursSaving(false);
     }
@@ -354,8 +386,12 @@ export function AdminServicesHoursPage() {
                 <button
                   type="button"
                   onClick={async () => {
-                    await deleteAdminClosedDay(cd.id);
-                    await refreshPublicData();
+                    try {
+                      await deleteAdminClosedDay(cd.id);
+                      await refreshPublicData();
+                    } catch (err) {
+                      showError(err);
+                    }
                   }}
                   aria-label="Rimuovi giorno chiuso"
                   className="min-h-[38px] min-w-[38px] rounded-lg text-rose-700 hover:bg-rose-50 flex items-center justify-center"

@@ -27,12 +27,12 @@ export function GalleryPage() {
   }, [selectedIndex, galleryImages.length]);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
-      <div className="max-w-2xl mb-10">
-        <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mb-3">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-10 sm:py-16">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 px-1">
+        <h1 className="font-display text-6xl sm:text-8xl font-extrabold text-teal-950 tracking-tighter leading-none">
           Galleria
         </h1>
-        <p className="text-base text-slate-600">
+        <p className="text-base text-slate-600 max-w-sm md:text-right">
           Immagini dal nostro salone di toelettatura a Catania e dei nostri ospiti a quattro zampe.
         </p>
       </div>
@@ -48,23 +48,26 @@ export function GalleryPage() {
           Nessuna foto disponibile al momento.
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        // Masonry wall with alternating photo heights
+        <div className="columns-2 lg:columns-3 gap-3 sm:gap-4">
           {galleryImages.map((img, idx) => (
             <button
               key={img.id}
               type="button"
               onClick={() => setSelectedIndex(idx)}
-              className="group text-left bg-white rounded-2xl border border-slate-200 overflow-hidden hover:border-teal-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
+              className={`group relative mb-3 sm:mb-4 block w-full break-inside-avoid overflow-hidden rounded-3xl bg-slate-100 text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-700 ${
+                ['aspect-[3/4]', 'aspect-[4/3]', 'aspect-square', 'aspect-[4/5]'][idx % 4]
+              }`}
             >
-              <div className="aspect-[4/3] bg-slate-100 overflow-hidden">
-                <SafeImage
-                  src={img.url}
-                  alt={img.caption || 'Foto salone Animal World Catania'}
-                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
-                />
-              </div>
+              <SafeImage
+                src={img.url}
+                alt={img.caption || 'Foto salone Animal World Catania'}
+                className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+              />
               {img.caption && (
-                <div className="px-4 py-3 text-sm text-slate-700 font-medium">{img.caption}</div>
+                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-4 pb-3 pt-10 text-xs sm:text-sm font-semibold text-white md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100 transition-opacity">
+                  {img.caption}
+                </span>
               )}
             </button>
           ))}

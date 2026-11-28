@@ -61,20 +61,21 @@ export function ContactPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-12">
-      <div className="max-w-2xl">
-        <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mb-3">
-          Contatti e orari
-        </h1>
-        <p className="text-base text-slate-600">
-          Passa a trovarci in negozio a Catania, chiamaci oppure scrivici tramite il modulo qui sotto.
-        </p>
-      </div>
+    <div>
+      {/* Split screen: direct contacts on a dark panel, form on the cream side */}
+      <div className="grid grid-cols-1 lg:grid-cols-2">
+        <div className="bg-teal-900 px-4 sm:px-10 py-14 sm:py-20">
+          <div className="max-w-lg lg:ml-auto space-y-6">
+            <div className="text-white">
+              <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight mb-4">
+                Contatti e orari
+              </h1>
+              <p className="text-teal-100">
+                Passa a trovarci in negozio a Catania, chiamaci oppure scrivici tramite il modulo.
+              </p>
+            </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Left: Direct Contacts & Hours */}
-        <div className="lg:col-span-5 space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+          <div className="bg-white rounded-3xl p-6 space-y-5">
             <h2 className="font-display text-lg font-bold text-slate-900">Recapiti</h2>
 
             <div className="space-y-3 text-sm text-slate-700">
@@ -169,7 +170,7 @@ export function ContactPage() {
             )}
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-6">
+          <div className="bg-leaf-soft rounded-3xl p-6">
             <div className="flex items-center gap-2 mb-4">
               <Clock className="w-5 h-5 text-teal-700" aria-hidden="true" />
               <h2 className="font-display text-lg font-bold text-slate-900">Orari di apertura</h2>
@@ -194,8 +195,11 @@ export function ContactPage() {
           </div>
         </div>
 
+        </div>
+
         {/* Right: Contact Form */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 sm:p-8">
+        <div className="px-4 sm:px-10 py-14 sm:py-20">
+          <div className="max-w-lg">
           <h2 className="font-display text-xl font-bold text-slate-900 mb-2">
             Inviaci un messaggio
           </h2>
@@ -290,18 +294,19 @@ export function ContactPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 text-white font-semibold text-sm transition-colors"
+                className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-teal-900 hover:bg-teal-700 disabled:opacity-50 text-white font-semibold text-sm transition-colors"
               >
                 <Send className="w-4 h-4" aria-hidden="true" />
                 {submitting ? 'Invio in corso...' : 'Invia messaggio'}
               </button>
             </form>
           )}
+          </div>
         </div>
       </div>
 
       {/* Embedded Map */}
-      <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 h-80 sm:h-96">
+      <div className="bg-slate-100 h-80 sm:h-[28rem]">
         <iframe
           title="Dove siamo - Animal World Via Gesualdo Manzella Frontini 6 Catania"
           src="https://maps.google.com/maps?q=Animal+World,+Via+Gesualdo+Manzella+Frontini+6,+95122+Catania&output=embed"

@@ -8,7 +8,8 @@ import {
   Service,
 } from '../types';
 
-export const HERO_IMAGE_PATH = '/src/assets/images/hero_salon_clean_1795784525477.jpg';
+export const HOME_BATH_IMAGE_PATH = '/src/assets/images/gallery_poodle_bath_1795784498863.jpg';
+export const HOME_CAT_IMAGE_PATH = '/src/assets/images/gallery_cat_grooming_1795784499825.jpg';
 export const ABOUT_IMAGE_PATH = '/src/assets/images/about_interior_clean_1795784525739.jpg';
 
 export const DEFAULT_GALLERY_IMAGES: GalleryImage[] = [

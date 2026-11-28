@@ -1,50 +1,48 @@
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  CalendarCheck,
-  Clock,
-  HeartHandshake,
+  ArrowUpRight,
+  Award,
+  Bath,
+  Calendar,
+  ChevronRight,
+  Heart,
   MapPin,
-  Phone,
-  ShieldCheck,
-  Sparkles,
+  PawPrint,
+  Play,
+  Scissors,
+  SprayCan,
+  Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { ABOUT_IMAGE_PATH, HERO_IMAGE_PATH } from '../lib/constants';
 import {
-  buildTelHref,
-  formatCurrencyIT,
-  formatDurationIT,
-  groupBusinessHoursByWeekday,
-} from '../lib/formatters';
+  ABOUT_IMAGE_PATH,
+  HOME_BATH_IMAGE_PATH,
+  HOME_CAT_IMAGE_PATH,
+} from '../lib/constants';
+import { formatCurrencyIT, formatDurationIT, groupBusinessHoursByWeekday } from '../lib/formatters';
 import { SafeImage } from '../components/SafeImage';
 
-const BENEFITS = [
-  {
-    icon: HeartHandshake,
-    title: 'Cura e professionalità',
-    description:
-      'Ogni trattamento viene eseguito con calma, attenzione e rispetto dei tempi del tuo cane o gatto.',
-  },
-  {
-    icon: Sparkles,
-    title: 'Prodotti di qualità',
-    description:
-      'Utilizziamo shampoo e lozioni delicate selezionate in base al tipo di cute e di mantello.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Ambiente tranquillo',
-    description:
-      'Spazi puliti, ordinati e attrezzati per ridurre lo stress durante bagno, asciugatura e taglio.',
-  },
-  {
-    icon: CalendarCheck,
-    title: 'Prenotazione semplice',
-    description:
-      'Scegli il servizio, il giorno e l’orario online in meno di due minuti, senza attese telefoniche.',
-  },
+const HIGHLIGHTS = [
+  { icon: Bath, title: 'Bagno e igiene', style: 'bg-leaf-soft lg:-rotate-2' },
+  { icon: Scissors, title: 'Taglio su misura', style: 'bg-white lg:rotate-1 lg:translate-x-3' },
+  { icon: SprayCan, title: 'Trattamenti specifici', style: 'bg-leaf-soft lg:-rotate-1' },
 ];
+
+// Check that these numbers are true before publishing the site
+const STATS = [
+  { icon: Users, value: '+300', label: 'Clienti felici' },
+  { icon: PawPrint, value: '100%', label: 'Cura e sicurezza' },
+];
+
+const REASONS = [
+  { icon: Heart, title: 'Ambiente sicuro e sereno' },
+  { icon: Award, title: 'Prodotti professionali' },
+  { icon: PawPrint, title: 'Attenzione personalizzata' },
+];
+
+// Mosaic: one large photo, one wide and two small ones
+const MOSAIC = ['col-span-2 row-span-2', 'col-span-2', 'col-span-1', 'col-span-1'];
 
 export function HomePage() {
   const { businessInfo, services, businessHours, galleryImages } = useApp();
@@ -54,286 +52,247 @@ export function HomePage() {
 
   return (
     <div>
-      {/* 1. Hero Section */}
-      <section className="bg-white border-b border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 lg:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-            <div className="lg:col-span-6 flex flex-col justify-center">
-              <p className="text-xs sm:text-sm font-semibold text-teal-800 tracking-wide mb-3">
-                Catania · Via Gesualdo Manzella Frontini, 6
-              </p>
-              <h1
-                className="font-display font-extrabold text-slate-900 tracking-tight leading-[1.1] mb-5"
-                style={{ fontSize: 'clamp(2.25rem, 4vw, 3.5rem)', textWrap: 'balance' }}
+      {/* 1. Hero: curved photo, headline, three service cards */}
+      <section className="relative overflow-hidden">
+        <div className="relative h-72 sm:h-96 lg:absolute lg:inset-y-0 lg:left-0 lg:h-auto lg:w-[34%]">
+          <div aria-hidden="true" className="hero-curve hidden lg:block absolute inset-y-0 left-0 w-[104%] bg-leaf" />
+          <div className="hero-curve absolute inset-0">
+            <SafeImage
+              src={HOME_BATH_IMAGE_PATH}
+              alt="Barboncino avvolto in un asciugamano dopo il bagno"
+              loading="eager"
+              className="w-full h-full object-cover"
+            />
+          </div>
+        </div>
+
+        <PawPrint aria-hidden="true" className="absolute right-[27%] top-10 hidden lg:block w-14 h-14 rotate-12 text-leaf/40 fill-leaf/40" />
+        <PawPrint aria-hidden="true" className="absolute right-6 bottom-24 hidden lg:block w-10 h-10 -rotate-12 text-leaf/40 fill-leaf/40" />
+
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-20 lg:py-20 lg:pb-28 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-6 items-center">
+          <div className="lg:col-start-5 lg:col-span-5">
+            <p className="inline-flex items-center gap-2 rounded-full border border-leaf bg-leaf-soft/60 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-teal-900">
+              <Scissors className="w-4 h-4" aria-hidden="true" />
+              Toelettatura professionale
+            </p>
+            <h1
+              className="mt-5 font-display font-extrabold text-teal-950 tracking-tight leading-[1.18]"
+              style={{ fontSize: 'clamp(2rem, 2.85vw, 2.55rem)' }}
+            >
+              Benessere, cura <br className="hidden xl:block" />
+              e stile per il tuo <br className="hidden xl:block" />
+              <span className="box-decoration-clone rounded-lg bg-leaf/60 px-2">
+                amico a quattro zampe.
+              </span>
+            </h1>
+            <p className="mt-5 text-lg text-slate-700 max-w-sm">
+              Servizi su misura per cani e gatti, nel cuore di Catania.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-4">
+              <Link
+                to="/prenota"
+                className="min-h-[52px] inline-flex items-center gap-2.5 rounded-full bg-teal-900 hover:bg-teal-700 px-7 text-white font-bold transition-colors"
               >
-                Toelettatura per cani e gatti a Catania
-              </h1>
-              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mb-8">
-                Cura delicata del mantello, bagni specifici e taglio su misura nel cuore di Catania.
-                In negozio trovi anche una selezione di accessori e alimenti per i tuoi animali domestici.
-              </p>
+                <Calendar className="w-4 h-4" aria-hidden="true" />
+                Prenota ora
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+              <Link to="/galleria" className="inline-flex items-center gap-3 text-sm font-bold text-teal-950">
+                <span className="w-11 h-11 rounded-full border-2 border-teal-950 flex items-center justify-center">
+                  <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+                </span>
+                <span className="underline underline-offset-4">Scopri il nostro lavoro</span>
+              </Link>
+            </div>
+          </div>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <ul className="lg:col-span-3 space-y-4">
+            {HIGHLIGHTS.map(({ icon: Icon, title, style }) => (
+              <li key={title}>
                 <Link
-                  to="/prenota"
-                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-base transition-colors whitespace-nowrap"
+                  to="/servizi"
+                  className={`group flex items-center gap-4 rounded-3xl px-5 py-5 shadow-lg shadow-teal-950/10 transition-transform hover:scale-[1.03] ${style}`}
                 >
-                  Prenota ora
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  <Icon className="w-11 h-11 shrink-0 text-teal-900" strokeWidth={1.5} aria-hidden="true" />
+                  <span className="flex-1 text-lg font-extrabold leading-tight text-teal-950">{title}</span>
+                  <span className="w-8 h-8 shrink-0 rounded-full bg-white flex items-center justify-center text-teal-950 shadow-sm">
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </span>
                 </Link>
-                <a
-                  href={buildTelHref(businessInfo.phone)}
-                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 font-semibold text-base transition-colors whitespace-nowrap"
-                >
-                  <Phone className="w-4 h-4 text-teal-700" aria-hidden="true" />
-                  Chiama {businessInfo.phone}
-                </a>
-              </div>
-            </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
 
-            <div className="lg:col-span-6">
-              <div className="h-full min-h-[260px] sm:min-h-[340px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
-                <SafeImage
-                  src={HERO_IMAGE_PATH}
-                  alt="Toelettatura professionale per cani presso Animal World Catania"
-                  loading="eager"
-                  className="w-full h-full object-cover"
-                />
+      {/* 2. Floating figures bar */}
+      <div className="relative z-10 -mt-12 max-w-4xl mx-auto px-4">
+        <dl className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.5fr] divide-y sm:divide-y-0 sm:divide-x divide-slate-200 rounded-[2rem] sm:rounded-full bg-white px-6 sm:px-8 py-2 sm:py-5 shadow-xl shadow-teal-950/10">
+          {STATS.map(({ icon: Icon, value, label }) => (
+            <div key={label} className="flex items-center sm:justify-center gap-3 py-3 sm:py-0">
+              <Icon className="w-8 h-8 text-teal-700" strokeWidth={1.6} aria-hidden="true" />
+              <div className="flex flex-col-reverse">
+                <dt className="text-xs text-slate-600">{label}</dt>
+                <dd className="text-lg font-extrabold text-teal-950 leading-tight">{value}</dd>
               </div>
             </div>
+          ))}
+          <div className="flex items-center sm:justify-center gap-3 py-3 sm:py-0 sm:pl-4">
+            <MapPin className="w-8 h-8 shrink-0 text-teal-700" strokeWidth={1.6} aria-hidden="true" />
+            <div className="flex flex-col-reverse">
+              <dt className="text-xs text-slate-600">{businessInfo.address}</dt>
+              <dd className="text-lg font-extrabold text-teal-950 leading-tight">Catania</dd>
+            </div>
+          </div>
+        </dl>
+      </div>
+
+      {/* 3. "Why us" band with wave edge and cat photo */}
+      <section className="relative -mt-8">
+        <svg aria-hidden="true" viewBox="0 0 1440 90" preserveAspectRatio="none" className="block w-full h-16 sm:h-24 text-teal-900">
+          <path fill="currentColor" d="M0 18C240 96 470 92 760 56S1220 6 1440 34V90H0Z" />
+        </svg>
+        <div className="relative bg-teal-900 -mt-px">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-12 lg:pr-[320px] flex flex-col lg:flex-row lg:items-center gap-8">
+            <h2 className="font-script text-4xl sm:text-5xl font-bold leading-[0.95] text-white -rotate-3 lg:w-48 shrink-0">
+              Perché <br className="hidden lg:block" />
+              sceglierci?
+              <ArrowRight className="inline-block ml-2 w-8 h-8 text-leaf" aria-hidden="true" />
+            </h2>
+            <ul className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {REASONS.map(({ icon: Icon, title }) => (
+                <li key={title} className="flex items-center gap-3 rounded-2xl border border-leaf/50 bg-white/5 px-4 py-4">
+                  <Icon className="w-9 h-9 shrink-0 text-leaf" strokeWidth={1.5} aria-hidden="true" />
+                  <span className="text-sm font-bold leading-snug text-white">{title}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="h-64 lg:absolute lg:right-0 lg:bottom-0 lg:h-[150%] lg:w-[290px] overflow-hidden lg:rounded-tl-[10rem]">
+            <SafeImage
+              src={HOME_CAT_IMAGE_PATH}
+              alt="Gatto grigio durante la spazzolatura"
+              className="w-full h-full object-cover object-[68%_50%]"
+            />
           </div>
         </div>
       </section>
 
-      {/* 2. Servizi in evidenza */}
-      <section className="py-14 sm:py-20 bg-[#FAFBFB]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                I nostri servizi
-              </h2>
-              <p className="text-slate-600 mt-2 max-w-2xl">
-                Trattamenti pensati per il benessere di cani di ogni taglia e gatti.
-              </p>
-            </div>
+      {/* 4. Services as an index list */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-20 sm:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10">
+        <div className="lg:col-span-4">
+          <div className="lg:sticky lg:top-28 space-y-4">
+            <h2 className="text-4xl font-extrabold text-teal-950 tracking-tight">I nostri servizi</h2>
+            <p className="text-slate-600 max-w-xs">
+              Trattamenti pensati per il benessere di cani di ogni taglia e gatti.
+            </p>
             <Link
               to="/servizi"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-800 hover:text-teal-950 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 font-bold text-teal-700 hover:underline underline-offset-4"
             >
               Vedi tutti i servizi
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {highlightedServices.map((service, idx) => (
-              <div
-                key={service.id}
-                className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col justify-between hover:border-teal-300 transition-colors"
+        <ul className="lg:col-span-8 space-y-3">
+          {highlightedServices.map((service, idx) => (
+            <li key={service.id}>
+              <Link
+                to={`/prenota?service=${service.id}`}
+                className="group grid grid-cols-[auto_1fr_auto] items-center gap-4 sm:gap-6 rounded-3xl bg-white p-5 sm:p-6 hover:bg-leaf-soft transition-colors"
               >
-                <div>
-                  <div className="text-xs font-medium text-slate-500 mb-2 tabular-nums">
-                    0{idx + 1} · {formatDurationIT(service.duration_minutes)}
-                  </div>
-                  <h3 className="font-display text-lg font-bold text-slate-900 mb-2">
-                    {service.name}
-                  </h3>
-                  <p className="text-sm text-slate-600 leading-relaxed mb-5">
+                <span className="w-12 h-12 rounded-full bg-leaf-soft group-hover:bg-white flex items-center justify-center font-extrabold text-teal-900 tabular-nums">
+                  {idx + 1}
+                </span>
+                <span>
+                  <span className="block text-lg font-extrabold text-teal-950">{service.name}</span>
+                  <span className="block text-sm text-slate-600 leading-relaxed mt-1">
                     {service.description}
-                  </p>
-                </div>
-
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                  <span className="text-sm font-semibold text-slate-800 tabular-nums">
+                  </span>
+                  <span className="block text-xs font-bold text-teal-700 mt-2 tabular-nums">
+                    {formatDurationIT(service.duration_minutes)} ·{' '}
                     {service.price_from !== null
                       ? `Da ${formatCurrencyIT(service.price_from)}`
                       : 'Prezzo su richiesta'}
                   </span>
-                  <Link
-                    to={`/prenota?service=${service.id}`}
-                    className="text-sm font-semibold text-teal-800 hover:text-teal-950 whitespace-nowrap"
-                  >
-                    Prenota
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Perché scegliere Animal World */}
-      <section className="py-14 sm:py-20 bg-white border-y border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-5">
-              <div className="aspect-[16/10] lg:aspect-[4/3] rounded-2xl overflow-hidden border border-slate-200">
-                <SafeImage
-                  src={ABOUT_IMAGE_PATH}
-                  alt="Interno del salone e area accessori di Animal World Catania"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            </div>
-
-            <div className="lg:col-span-7">
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-3">
-                Perché scegliere Animal World
-              </h2>
-              <p className="text-slate-600 mb-8 max-w-2xl">
-                Un punto di riferimento di quartiere a Catania per l’igiene, la cura del pelo e gli
-                accessori di tutti i giorni.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                {BENEFITS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div key={item.title} className="space-y-2">
-                      <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 text-teal-700 flex items-center justify-center">
-                        <Icon className="w-5 h-5" aria-hidden="true" />
-                      </div>
-                      <h3 className="font-display text-base font-bold text-slate-900">
-                        {item.title}
-                      </h3>
-                      <p className="text-sm text-slate-600 leading-relaxed">{item.description}</p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Galleria Preview */}
-      <section className="py-14 sm:py-20 bg-[#FAFBFB]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-            <div>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                Dal nostro salone
-              </h2>
-              <p className="text-slate-600 mt-1">
-                Alcuni scatti dei nostri amici a quattro zampe e degli spazi di Animal World.
-              </p>
-            </div>
-            <Link
-              to="/galleria"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-800 hover:text-teal-950 whitespace-nowrap"
-            >
-              Apri tutta la galleria
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {galleryPreview.map((img) => (
-              <Link
-                key={img.id}
-                to="/galleria"
-                className="group block aspect-[4/3] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100"
-              >
-                <SafeImage
-                  src={img.url}
-                  alt={img.caption || 'Foto toelettatura Animal World Catania'}
-                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
-                />
+                </span>
+                <span className="w-11 h-11 rounded-full bg-teal-900 text-white flex items-center justify-center">
+                  <ArrowUpRight className="w-5 h-5" aria-hidden="true" />
+                  <span className="sr-only">Prenota</span>
+                </span>
               </Link>
-            ))}
-          </div>
-        </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
-      {/* 5. Orari, Indirizzo e Mappa */}
-      <section className="py-14 sm:py-20 bg-white border-t border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-            <div className="lg:col-span-5 bg-[#FAFBFB] rounded-2xl border border-slate-200 p-6 sm:p-8 flex flex-col justify-between">
-              <div>
-                <h2 className="font-display text-2xl font-extrabold text-slate-900 mb-5">
-                  Orari e sede
-                </h2>
-
-                <div className="space-y-3 text-sm text-slate-700 mb-6 pb-6 border-b border-slate-200">
-                  <div className="flex items-start gap-2.5">
-                    <MapPin className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>{businessInfo.address}</span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <Phone className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
-                    <a
-                      href={buildTelHref(businessInfo.phone)}
-                      className="font-semibold text-teal-800 hover:underline"
-                    >
-                      {businessInfo.phone}
-                    </a>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 mb-3">
-                  <Clock className="w-4 h-4 text-teal-700" aria-hidden="true" />
-                  <span>Orari di apertura</span>
-                </div>
-                <dl className="space-y-2 text-sm">
-                  {groupedHours.map((row) => (
-                    <div
-                      key={row.weekday}
-                      className="flex justify-between gap-4 py-1 border-b border-slate-200/70 last:border-b-0"
-                    >
-                      <dt className="font-medium text-slate-700">{row.label}</dt>
-                      <dd
-                        className={`tabular-nums text-right ${
-                          row.ranges.length === 0 ? 'text-slate-500' : 'text-slate-900 font-medium'
-                        }`}
-                      >
-                        {row.formatted}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 min-h-[320px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
-              <iframe
-                title="Mappa Animal World Catania - Via Gesualdo Manzella Frontini 6"
-                src="https://maps.google.com/maps?q=Via+Gesualdo+Manzella+Frontini+6,+95122+Catania&output=embed"
-                className="w-full h-full min-h-[320px] border-0"
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
-            </div>
-          </div>
+      {/* 5. Gallery mosaic */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-20 sm:pb-24">
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+          <h2 className="text-4xl font-extrabold text-teal-950 tracking-tight">Dal nostro salone</h2>
+          <Link
+            to="/galleria"
+            className="inline-flex items-center gap-1.5 font-bold text-teal-700 hover:underline underline-offset-4"
+          >
+            Apri tutta la galleria
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
         </div>
-      </section>
 
-      {/* 6. Final CTA Banner */}
-      <section className="py-12 sm:py-16 bg-teal-800 text-white">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center">
-          <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight mb-3">
-            Prenota la prossima toelettatura
-          </h2>
-          <p className="text-teal-100 text-base sm:text-lg max-w-xl mx-auto mb-7">
-            Scegli giorno e orario disponibili online oppure chiamaci direttamente in negozio.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 auto-rows-[150px] sm:auto-rows-[230px] gap-3 sm:gap-4">
+          {galleryPreview.map((img, idx) => (
             <Link
-              to="/prenota"
-              className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold transition-colors"
+              key={img.id}
+              to="/galleria"
+              className={`group block rounded-3xl overflow-hidden bg-slate-100 ${MOSAIC[idx]}`}
             >
-              Prenota appuntamento
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              <SafeImage
+                src={img.url}
+                alt={img.caption || 'Foto toelettatura Animal World Catania'}
+                className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+              />
             </Link>
-            <a
-              href={buildTelHref(businessInfo.phone)}
-              className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-white text-teal-900 hover:bg-teal-50 font-semibold transition-colors"
-            >
-              <Phone className="w-4 h-4" aria-hidden="true" />
-              {businessInfo.phone}
-            </a>
+          ))}
+        </div>
+      </section>
+
+      {/* 6. Visit us: photo, hours and map */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-20 sm:pb-24">
+        <div className="grid grid-cols-1 lg:grid-cols-2 rounded-[2rem] overflow-hidden bg-white">
+          <div className="min-h-[260px]">
+            <SafeImage
+              src={ABOUT_IMAGE_PATH}
+              alt="Interno del salone e area accessori di Animal World Catania"
+              className="w-full h-full object-cover"
+            />
           </div>
+          <div className="p-6 sm:p-12">
+            <h2 className="text-3xl font-extrabold text-teal-950">Orari e sede</h2>
+            <p className="text-slate-600 mt-2 mb-6">{businessInfo.address}</p>
+            <dl className="text-sm">
+              {groupedHours.map((row) => (
+                <div key={row.weekday} className="flex justify-between gap-4 border-t border-slate-200 py-2.5">
+                  <dt className="font-semibold text-slate-800">{row.label}</dt>
+                  <dd
+                    className={`tabular-nums text-right ${
+                      row.ranges.length === 0 ? 'text-slate-500' : 'text-slate-900'
+                    }`}
+                  >
+                    {row.formatted}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <iframe
+            title="Mappa Animal World Catania - Via Gesualdo Manzella Frontini 6"
+            src="https://maps.google.com/maps?q=Via+Gesualdo+Manzella+Frontini+6,+95122+Catania&output=embed"
+            className="lg:col-span-2 w-full h-80 border-0"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
         </div>
       </section>
     </div>

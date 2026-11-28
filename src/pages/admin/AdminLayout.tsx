@@ -37,7 +37,7 @@ const MOBILE_BOTTOM_LINKS = [
 
 function AdminShell({ children }: { children: React.ReactNode }) {
   const { businessInfo, adminSession, logoutAdmin } = useApp();
-  const { pendingCount, lowStockProducts } = useAdminData();
+  const { pendingCount, lowStockProducts, loadError, reloadAdminData } = useAdminData();
   const [moreOpen, setMoreOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -152,6 +152,17 @@ function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-10 max-w-7xl w-full mx-auto">
+          {loadError && (
+            <div
+              role="alert"
+              className="mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-800 flex items-center justify-between gap-3"
+            >
+              <span>Dati non aggiornati: {loadError}</span>
+              <button type="button" onClick={reloadAdminData} className="font-semibold underline">
+                Riprova
+              </button>
+            </div>
+          )}
           {children}
         </main>
       </div>

@@ -53,8 +53,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [aboutContent, setAboutContent] = useState<AboutContent>(DEFAULT_ABOUT_CONTENT);
   const [businessHours, setBusinessHours] = useState<BusinessHour[]>(DEFAULT_BUSINESS_HOURS);
   const [closedDays, setClosedDays] = useState<ClosedDay[]>([]);
-  const [services, setServices] = useState<Service[]>(DEFAULT_SERVICES);
-  const [allServices, setAllServices] = useState<Service[]>(DEFAULT_SERVICES);
+  // The sample services have fake ids: never offer them for booking on a real database
+  const initialServices = isSupabaseConfigured ? [] : DEFAULT_SERVICES;
+  const [services, setServices] = useState<Service[]>(initialServices);
+  const [allServices, setAllServices] = useState<Service[]>(initialServices);
   const [galleryImages, setGalleryImages] = useState<GalleryImage[]>(DEFAULT_GALLERY_IMAGES);
 
   const [adminSession, setAdminSession] = useState<AdminSessionState>({
@@ -143,8 +145,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refreshAdminSession();
 
     if (isSupabaseConfigured && supabase) {
-      const { data: sub } = supabase.auth.onAuthStateChange(() => {
-        refreshAdminSession();
+      let lastUserId: string | null | undefined;
+      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+        const userId = session?.user.id ?? null;
+        const userChanged = lastUserId !== undefined && lastUserId !== userId;
+        lastUserId = userId;
+        // Deferred: calling Supabase inside this callback can deadlock the auth client
+        setTimeout(() => {
+          refreshAdminSession();
+          // Admins can also read inactive services, so reload after login/logout
+          if (userChanged) refreshPublicData();
+        }, 0);
       });
       return () => {
         sub.subscription.unsubscribe();

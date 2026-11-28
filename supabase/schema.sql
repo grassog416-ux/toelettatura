@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Animal World Catania — Complete PostgreSQL / Supabase Schema
--- Run this script once in the Supabase SQL Editor.
+-- Run this script in the Supabase SQL Editor. It is safe to run it again to apply updates.
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
@@ -178,6 +178,19 @@ AS $$
   OR COALESCE((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin', false);
 $$;
 
+-- Same rule as normalizeItalianPhone() in src/lib/formatters.ts
+CREATE OR REPLACE FUNCTION public.normalize_phone(p_phone text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT regexp_replace(
+    regexp_replace(COALESCE(p_phone, ''), '[^0-9+]', '', 'g'),
+    '^(\+39|0039|39(?=[0-9]{9,}))',
+    ''
+  );
+$$;
+
 CREATE OR REPLACE FUNCTION public.update_product_quantity_from_movement()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -320,6 +333,7 @@ DECLARE
   v_rules jsonb;
   v_max_days int := 60;
   v_max_parallel int := 1;
+  v_step int := 30;
   v_weekday int := EXTRACT(DOW FROM p_date)::int;
   v_local_start timestamp;
   v_local_end timestamp;
@@ -331,7 +345,6 @@ DECLARE
   v_customer_id uuid;
   v_pet_id uuid;
   v_appointment_id uuid;
-  v_sid uuid;
 BEGIN
   -- Anti-spam honeypot check
   IF COALESCE(trim(p_honeypot), '') <> '' THEN
@@ -339,7 +352,7 @@ BEGIN
   END IF;
 
   v_clean_name := trim(COALESCE(p_owner_name, ''));
-  v_clean_phone := regexp_replace(COALESCE(p_phone, ''), '[^0-9+]', '', 'g');
+  v_clean_phone := public.normalize_phone(p_phone);
 
   IF length(v_clean_name) < 2 THEN
     RAISE EXCEPTION 'Inserisci il nome completo.';
@@ -366,6 +379,7 @@ BEGIN
   IF v_rules IS NOT NULL THEN
     v_max_days := GREATEST(1, COALESCE((v_rules ->> 'max_days_ahead')::int, 60));
     v_max_parallel := GREATEST(1, COALESCE((v_rules ->> 'max_parallel_appointments')::int, 1));
+    v_step := GREATEST(15, COALESCE((v_rules ->> 'slot_step_minutes')::int, 30));
   END IF;
 
   IF p_date <= v_today OR p_date > (v_today + v_max_days) THEN
@@ -383,7 +397,7 @@ BEGIN
   SELECT COUNT(*) INTO v_recent_count
   FROM public.appointments a
   JOIN public.customers c ON c.id = a.customer_id
-  WHERE c.phone = v_clean_phone
+  WHERE public.normalize_phone(c.phone) = v_clean_phone
     AND a.created_at >= (now() - interval '24 hours');
 
   IF v_recent_count >= 5 THEN
@@ -400,8 +414,11 @@ BEGIN
     SELECT 1
     FROM public.business_hours bh
     WHERE bh.weekday = v_weekday
-      AND v_local_start::time >= bh.open_time
-      AND v_local_end::time <= bh.close_time
+      -- Full timestamps: comparing only the time would accept bookings ending after midnight
+      AND v_local_start >= p_date + bh.open_time
+      AND v_local_end <= p_date + bh.close_time
+      -- Only the start times offered by get_available_slots are accepted
+      AND mod(EXTRACT(EPOCH FROM (v_local_start - (p_date + bh.open_time)))::int, v_step * 60) = 0
   ) INTO v_fits_hours;
 
   IF NOT v_fits_hours THEN
@@ -422,7 +439,8 @@ BEGIN
   -- Find or create customer by phone
   SELECT id INTO v_customer_id
   FROM public.customers
-  WHERE phone = v_clean_phone
+  WHERE public.normalize_phone(phone) = v_clean_phone
+  ORDER BY deleted_at NULLS FIRST
   LIMIT 1;
 
   IF v_customer_id IS NULL THEN
@@ -464,11 +482,11 @@ BEGIN
   VALUES (v_customer_id, v_pet_id, v_start_at, v_end_at, 'pending', 'online', COALESCE(trim(p_notes), ''))
   RETURNING id INTO v_appointment_id;
 
-  FOREACH v_sid IN ARRAY p_service_ids LOOP
-    INSERT INTO public.appointment_services (appointment_id, service_id)
-    VALUES (v_appointment_id, v_sid)
-    ON CONFLICT DO NOTHING;
-  END LOOP;
+  -- Link only the active services used to compute the duration
+  INSERT INTO public.appointment_services (appointment_id, service_id)
+  SELECT v_appointment_id, s.id
+  FROM public.services s
+  WHERE s.id = ANY(p_service_ids) AND s.active = true;
 
   RETURN v_appointment_id;
 END;
@@ -498,45 +516,65 @@ ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.stock_movements ENABLE ROW LEVEL SECURITY;
 
 -- Public read policies
+DROP POLICY IF EXISTS "Public can read public settings" ON public.settings;
 CREATE POLICY "Public can read public settings"
 ON public.settings FOR SELECT TO anon, authenticated
 USING (key IN ('business_info', 'booking_rules', 'about_content'));
 
+DROP POLICY IF EXISTS "Public can read business_hours" ON public.business_hours;
 CREATE POLICY "Public can read business_hours"
 ON public.business_hours FOR SELECT TO anon, authenticated
 USING (true);
 
+DROP POLICY IF EXISTS "Public can read closed_days" ON public.closed_days;
 CREATE POLICY "Public can read closed_days"
 ON public.closed_days FOR SELECT TO anon, authenticated
 USING (true);
 
+DROP POLICY IF EXISTS "Public can read active services" ON public.services;
 CREATE POLICY "Public can read active services"
 ON public.services FOR SELECT TO anon, authenticated
 USING (active = true);
 
+DROP POLICY IF EXISTS "Public can read gallery_images" ON public.gallery_images;
 CREATE POLICY "Public can read gallery_images"
 ON public.gallery_images FOR SELECT TO anon, authenticated
 USING (true);
 
 -- Public insert contact messages (no public select/update/delete)
+DROP POLICY IF EXISTS "Public can insert contact_messages" ON public.contact_messages;
 CREATE POLICY "Public can insert contact_messages"
 ON public.contact_messages FOR INSERT TO anon, authenticated
 WITH CHECK (true);
 
 -- Admin full access policies on all tables
+DROP POLICY IF EXISTS "Admins full access admin_users" ON public.admin_users;
 CREATE POLICY "Admins full access admin_users" ON public.admin_users FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS "Admins full access settings" ON public.settings;
 CREATE POLICY "Admins full access settings" ON public.settings FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS "Admins full access business_hours" ON public.business_hours;
 CREATE POLICY "Admins full access business_hours" ON public.business_hours FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS "Admins full access closed_days" ON public.closed_days;
 CREATE POLICY "Admins full access closed_days" ON public.closed_days FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS "Admins full access services" ON public.services;
 CREATE POLICY "Admins full access services" ON public.services FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS "Admins full access customers" ON public.customers;
 CREATE POLICY "Admins full access customers" ON public.customers FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS "Admins full access pets" ON public.pets;
 CREATE POLICY "Admins full access pets" ON public.pets FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS "Admins full access appointments" ON public.appointments;
 CREATE POLICY "Admins full access appointments" ON public.appointments FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS "Admins full access appointment_services" ON public.appointment_services;
 CREATE POLICY "Admins full access appointment_services" ON public.appointment_services FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS "Admins full access contact_messages" ON public.contact_messages;
 CREATE POLICY "Admins full access contact_messages" ON public.contact_messages FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS "Admins full access gallery_images" ON public.gallery_images;
 CREATE POLICY "Admins full access gallery_images" ON public.gallery_images FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS "Admins full access product_categories" ON public.product_categories;
 CREATE POLICY "Admins full access product_categories" ON public.product_categories FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS "Admins full access products" ON public.products;
 CREATE POLICY "Admins full access products" ON public.products FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+DROP POLICY IF EXISTS "Admins full access stock_movements" ON public.stock_movements;
 CREATE POLICY "Admins full access stock_movements" ON public.stock_movements FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 -- -----------------------------------------------------------------------------
@@ -547,18 +585,22 @@ INSERT INTO storage.buckets (id, name, public)
 VALUES ('gallery', 'gallery', true)
 ON CONFLICT (id) DO NOTHING;
 
+DROP POLICY IF EXISTS "Public can view gallery files" ON storage.objects;
 CREATE POLICY "Public can view gallery files"
 ON storage.objects FOR SELECT TO public
 USING (bucket_id = 'gallery');
 
+DROP POLICY IF EXISTS "Admins can upload gallery files" ON storage.objects;
 CREATE POLICY "Admins can upload gallery files"
 ON storage.objects FOR INSERT TO authenticated
 WITH CHECK (bucket_id = 'gallery' AND public.is_admin());
 
+DROP POLICY IF EXISTS "Admins can update gallery files" ON storage.objects;
 CREATE POLICY "Admins can update gallery files"
 ON storage.objects FOR UPDATE TO authenticated
 USING (bucket_id = 'gallery' AND public.is_admin());
 
+DROP POLICY IF EXISTS "Admins can delete gallery files" ON storage.objects;
 CREATE POLICY "Admins can delete gallery files"
 ON storage.objects FOR DELETE TO authenticated
 USING (bucket_id = 'gallery' AND public.is_admin());

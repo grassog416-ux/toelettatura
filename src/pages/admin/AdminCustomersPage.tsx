@@ -20,6 +20,7 @@ import {
   exportToCSV,
   formatCurrencyIT,
   formatDateIT,
+  showError,
 } from '../../lib/formatters';
 import { CustomerWithPets, Pet } from '../../types';
 
@@ -138,7 +139,7 @@ export function AdminCustomersPage() {
       if (!q) return true;
       return (
         c.owner_name.toLowerCase().includes(q) ||
-        c.phone.toLowerCase().includes(q) ||
+        c.phone.replace(/\s/g, '').includes(q.replace(/\s/g, '')) ||
         c.pets.some(
           (p) =>
             p.name.toLowerCase().includes(q) ||
@@ -202,6 +203,8 @@ export function AdminCustomersPage() {
       await softDeleteAdminCustomer(editingCustomer.id);
       await reloadAdminData();
       setModalOpen(false);
+    } catch (err) {
+      showError(err);
     } finally {
       setSaving(false);
     }

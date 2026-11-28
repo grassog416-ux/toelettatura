@@ -13,6 +13,7 @@ import {
 
 interface AdminDataContextValue {
   loading: boolean;
+  loadError: string;
   appointments: AppointmentDetailed[];
   customers: CustomerWithPets[];
   products: Product[];
@@ -29,6 +30,7 @@ const AdminDataContext = createContext<AdminDataContextValue | null>(null);
 export function AdminDataProvider({ children }: { children: React.ReactNode }) {
   const { adminSession } = useApp();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [appointments, setAppointments] = useState<AppointmentDetailed[]>([]);
   const [customers, setCustomers] = useState<CustomerWithPets[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -46,6 +48,9 @@ export function AdminDataProvider({ children }: { children: React.ReactNode }) {
       setCategories(data.categories);
       setStockMovements(data.stock_movements);
       setContactMessages(data.contact_messages);
+      setLoadError('');
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Errore di caricamento.');
     } finally {
       setLoading(false);
     }
@@ -84,6 +89,7 @@ export function AdminDataProvider({ children }: { children: React.ReactNode }) {
     <AdminDataContext.Provider
       value={{
         loading,
+        loadError,
         appointments,
         customers,
         products,

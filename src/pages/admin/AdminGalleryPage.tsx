@@ -7,6 +7,7 @@ import {
   uploadGalleryImageFile,
 } from '../../lib/api';
 import { SafeImage } from '../../components/SafeImage';
+import { showError } from '../../lib/formatters';
 
 export function AdminGalleryPage() {
   const { galleryImages, refreshPublicData } = useApp();
@@ -43,13 +44,21 @@ export function AdminGalleryPage() {
     const copy = [...galleryImages];
     const [moved] = copy.splice(index, 1);
     copy.splice(targetIndex, 0, moved);
-    await reorderAdminGallery(copy);
-    await refreshPublicData();
+    try {
+      await reorderAdminGallery(copy);
+      await refreshPublicData();
+    } catch (err) {
+      showError(err);
+    }
   };
 
   const handleDelete = async (id: string) => {
-    await deleteAdminGalleryImage(id);
-    await refreshPublicData();
+    try {
+      await deleteAdminGalleryImage(id);
+      await refreshPublicData();
+    } catch (err) {
+      showError(err);
+    }
   };
 
   return (

@@ -24,11 +24,10 @@ import {
 import {
   DEFAULT_ABOUT_CONTENT,
   DEFAULT_BOOKING_RULES,
-  DEFAULT_BUSINESS_HOURS,
   DEFAULT_BUSINESS_INFO,
   DEFAULT_GALLERY_IMAGES,
 } from './constants';
-import { compressImageFile } from './formatters';
+import { compressImageFile, normalizeItalianPhone } from './formatters';
 import { localFallbackStore } from './localFallbackStore';
 import { isSupabaseConfigured, supabase } from './supabase';
 
@@ -45,6 +44,9 @@ export async function fetchPublicBootstrap() {
     supabase.from('gallery_images').select('*').order('position'),
   ]);
 
+  const failed = [settingsRes, hoursRes, closedRes, servicesRes, galleryRes].find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
+
   const settingsMap = new Map<string, unknown>();
   for (const row of settingsRes.data || []) {
     settingsMap.set(row.key, row.value);
@@ -54,8 +56,8 @@ export async function fetchPublicBootstrap() {
   const booking_rules = (settingsMap.get('booking_rules') as BookingRules) || DEFAULT_BOOKING_RULES;
   const about_content = (settingsMap.get('about_content') as AboutContent) || DEFAULT_ABOUT_CONTENT;
 
-  const business_hours =
-    hoursRes.data && hoursRes.data.length > 0 ? (hoursRes.data as BusinessHour[]) : DEFAULT_BUSINESS_HOURS;
+  // An empty list is a valid choice made by the owner (salon closed), not a missing value
+  const business_hours = (hoursRes.data as BusinessHour[]) || [];
   const closed_days = (closedRes.data as ClosedDay[]) || [];
   const all_services = (servicesRes.data as Service[]) || [];
   const services = all_services.filter((s) => s.active);
@@ -160,6 +162,22 @@ export async function checkCurrentAdminSession(): Promise<{
   };
 }
 
+// Supabase returns at most 1000 rows per request: read page by page.
+const PAGE_SIZE = 1000;
+
+async function fetchAllRows<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await page(from, from + PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    const batch = (data as T[]) || [];
+    rows.push(...batch);
+    if (batch.length < PAGE_SIZE) return rows;
+  }
+}
+
 export async function fetchAdminDashboardData(): Promise<{
   appointments: AppointmentDetailed[];
   customers: CustomerWithPets[];
@@ -172,33 +190,49 @@ export async function fetchAdminDashboardData(): Promise<{
     return localFallbackStore.getAdminData();
   }
 
-  const [apptsRes, apptSrvRes, custRes, petsRes, srvRes, prodRes, catRes, movRes, msgRes] =
+  const client = supabase;
+  const [appointmentsRaw, allCustomers, pets, srvRes, products_, catRes, movRes, msgRes] =
     await Promise.all([
-      supabase.from('appointments').select('*').order('start_at', { ascending: false }),
-      supabase.from('appointment_services').select('appointment_id, service_id'),
-      supabase.from('customers').select('*').is('deleted_at', null).order('owner_name'),
-      supabase.from('pets').select('*').order('created_at'),
-      supabase.from('services').select('*').order('position'),
-      supabase.from('products').select('*').order('name'),
-      supabase.from('product_categories').select('*').order('name'),
-      supabase.from('stock_movements').select('*').order('created_at', { ascending: false }).limit(250),
-      supabase.from('contact_messages').select('*').order('created_at', { ascending: false }),
+      fetchAllRows<Appointment & { appointment_services: { service_id: string }[] }>((from, to) =>
+        client
+          .from('appointments')
+          .select('*, appointment_services(service_id)')
+          .order('start_at', { ascending: false })
+          .order('id')
+          .range(from, to)
+      ),
+      // Deleted customers are loaded too, so that old appointments keep their name
+      fetchAllRows<Customer>((from, to) =>
+        client.from('customers').select('*').order('owner_name').order('id').range(from, to)
+      ),
+      fetchAllRows<Pet>((from, to) =>
+        client.from('pets').select('*').order('created_at').order('id').range(from, to)
+      ),
+      client.from('services').select('*').order('position'),
+      fetchAllRows<Product>((from, to) =>
+        client.from('products').select('*').order('name').order('id').range(from, to)
+      ),
+      client.from('product_categories').select('*').order('name'),
+      client.from('stock_movements').select('*').order('created_at', { ascending: false }).limit(250),
+      client.from('contact_messages').select('*').order('created_at', { ascending: false }),
     ]);
 
-  const customers = (custRes.data as Customer[]) || [];
-  const pets = (petsRes.data as Pet[]) || [];
+  const failed = [srvRes, catRes, movRes, msgRes].find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
+
   const services = (srvRes.data as Service[]) || [];
-  const apptServices = (apptSrvRes.data as { appointment_id: string; service_id: string }[]) || [];
-  const appointmentsRaw = (apptsRes.data as Appointment[]) || [];
 
-  const appointments: AppointmentDetailed[] = appointmentsRaw.map((a) => {
-    const customer = customers.find((c) => c.id === a.customer_id) || null;
-    const pet = pets.find((p) => p.id === a.pet_id) || null;
-    const sIds = apptServices.filter((x) => x.appointment_id === a.id).map((x) => x.service_id);
-    const srvList = services.filter((s) => sIds.includes(s.id));
-    return { ...a, customer, pet, services: srvList };
-  });
+  const appointments: AppointmentDetailed[] = appointmentsRaw.map(
+    ({ appointment_services, ...a }) => {
+      const customer = allCustomers.find((c) => c.id === a.customer_id) || null;
+      const pet = pets.find((p) => p.id === a.pet_id) || null;
+      const sIds = (appointment_services || []).map((x) => x.service_id);
+      const srvList = services.filter((s) => sIds.includes(s.id));
+      return { ...a, customer, pet, services: srvList };
+    }
+  );
 
+  const customers = allCustomers.filter((c) => !c.deleted_at);
   const customersWithPets: CustomerWithPets[] = customers.map((c) => {
     const cPets = pets.filter((p) => p.customer_id === c.id);
     const cAppts = appointments.filter((a) => a.customer_id === c.id);
@@ -215,7 +249,7 @@ export async function fetchAdminDashboardData(): Promise<{
   });
 
   const categories = (catRes.data as ProductCategory[]) || [];
-  const products = ((prodRes.data as Product[]) || []).map((p) => ({
+  const products = products_.map((p) => ({
     ...p,
     category_name: categories.find((c) => c.id === p.category_id)?.name || 'Altro',
   }));
@@ -270,9 +304,14 @@ export async function createAdminAppointment(params: {
   if (error || !data) throw new Error(error?.message || 'Errore creazione appuntamento');
 
   if (params.service_ids.length > 0) {
-    await supabase.from('appointment_services').insert(
+    const { error: srvError } = await supabase.from('appointment_services').insert(
       params.service_ids.map((sid) => ({ appointment_id: data.id, service_id: sid }))
     );
+    if (srvError) {
+      // Do not leave a half-saved appointment behind
+      await supabase.from('appointments').delete().eq('id', data.id);
+      throw new Error(srvError.message);
+    }
   }
   return data.id as string;
 }
@@ -280,42 +319,52 @@ export async function createAdminAppointment(params: {
 export async function upsertAdminCustomerWithPets(
   customer: Partial<Customer> & { owner_name: string; phone: string },
   pets: Array<Partial<Pet> & { name: string }>
-) {
+): Promise<{ id: string; petIds: string[] }> {
   if (!isSupabaseConfigured || !supabase) {
     return localFallbackStore.upsertCustomerWithPets(customer, pets);
   }
 
-  let customerId = customer.id;
+  const client = supabase;
+  const duplicateMessage = 'Esiste già un cliente con questo numero di telefono.';
+  const cleanPhone = normalizeItalianPhone(customer.phone) || customer.phone.trim();
+  const phones = await fetchAllRows<Pick<Customer, 'id' | 'phone' | 'deleted_at'>>((from, to) =>
+    client.from('customers').select('id, phone, deleted_at').order('id').range(from, to)
+  );
+  const duplicate = phones.find(
+    (c) => c.id !== customer.id && (normalizeItalianPhone(c.phone) || c.phone) === cleanPhone
+  );
+  // A deleted card with the same number is reactivated when "creating" it again
+  const reactivated = !customer.id && Boolean(duplicate?.deleted_at);
+  if (duplicate && !duplicate.deleted_at) throw new Error(duplicateMessage);
+
+  const fields = {
+    owner_name: customer.owner_name.trim(),
+    phone: cleanPhone,
+    email: customer.email?.trim() || null,
+    notes: customer.notes || '',
+  };
+  let customerId = customer.id || (reactivated ? duplicate?.id : undefined);
   if (customerId) {
-    const { error } = await supabase
+    const { error } = await client
       .from('customers')
-      .update({
-        owner_name: customer.owner_name.trim(),
-        phone: customer.phone.trim(),
-        email: customer.email?.trim() || null,
-        notes: customer.notes || '',
-      })
+      .update({ ...fields, deleted_at: null })
       .eq('id', customerId);
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(error.code === '23505' ? duplicateMessage : error.message);
   } else {
-    const { data, error } = await supabase
-      .from('customers')
-      .insert({
-        owner_name: customer.owner_name.trim(),
-        phone: customer.phone.trim(),
-        email: customer.email?.trim() || null,
-        notes: customer.notes || '',
-      })
-      .select('id')
-      .single();
-    if (error || !data) throw new Error(error?.message || 'Errore salvataggio cliente.');
-    customerId = data.id;
+    const { data, error } = await client.from('customers').insert(fields).select('id').single();
+    if (error || !data) {
+      throw new Error(
+        error?.code === '23505' ? duplicateMessage : error?.message || 'Errore salvataggio cliente.'
+      );
+    }
+    customerId = data.id as string;
   }
 
-  const { data: existingPets } = await supabase
+  const { data: existingPets, error: petsError } = await client
     .from('pets')
     .select('id')
     .eq('customer_id', customerId);
+  if (petsError) throw new Error(petsError.message);
   const existingIds = new Set((existingPets || []).map((p) => p.id as string));
   const keptIds = new Set<string>();
 
@@ -331,18 +380,25 @@ export async function upsertAdminCustomerWithPets(
     };
     if (p.id && existingIds.has(p.id)) {
       keptIds.add(p.id);
-      await supabase.from('pets').update(payload).eq('id', p.id);
+      const { error } = await client.from('pets').update(payload).eq('id', p.id);
+      if (error) throw new Error(error.message);
     } else {
-      const { data: inserted } = await supabase.from('pets').insert(payload).select('id').single();
-      if (inserted) keptIds.add(inserted.id);
+      const { data: inserted, error } = await client.from('pets').insert(payload).select('id').single();
+      if (error || !inserted) throw new Error(error?.message || 'Errore salvataggio animale.');
+      keptIds.add(inserted.id);
     }
   }
 
-  for (const oldId of existingIds) {
-    if (!keptIds.has(oldId)) {
-      await supabase.from('pets').delete().eq('id', oldId);
+  if (!reactivated) {
+    for (const oldId of existingIds) {
+      if (!keptIds.has(oldId)) {
+        const { error } = await client.from('pets').delete().eq('id', oldId);
+        if (error) throw new Error(error.message);
+      }
     }
   }
+
+  return { id: customerId as string, petIds: [...keptIds] };
 }
 
 export async function softDeleteAdminCustomer(id: string) {
@@ -450,7 +506,14 @@ export async function deleteAdminService(id: string) {
     return;
   }
   const { error } = await supabase.from('services').delete().eq('id', id);
-  if (error) throw new Error(error.message);
+  if (error) {
+    // 23503: still referenced by appointment_services
+    throw new Error(
+      error.code === '23503'
+        ? 'Questo servizio è usato in alcuni appuntamenti e non può essere eliminato. Disattivalo da "Modifica".'
+        : error.message
+    );
+  }
 }
 
 export async function replaceAdminBusinessHours(hours: Omit<BusinessHour, 'id'>[]) {
@@ -458,11 +521,17 @@ export async function replaceAdminBusinessHours(hours: Omit<BusinessHour, 'id'>[
     localFallbackStore.replaceBusinessHours(hours);
     return;
   }
-  const { error: delErr } = await supabase.from('business_hours').delete().neq('weekday', -1);
-  if (delErr) throw new Error(delErr.message);
+  // Insert first and delete afterwards: a failed save never wipes the current hours
+  const { data: oldRows, error: readErr } = await supabase.from('business_hours').select('id');
+  if (readErr) throw new Error(readErr.message);
   if (hours.length > 0) {
     const { error: insErr } = await supabase.from('business_hours').insert(hours);
     if (insErr) throw new Error(insErr.message);
+  }
+  const oldIds = (oldRows || []).map((r) => r.id as string);
+  if (oldIds.length > 0) {
+    const { error: delErr } = await supabase.from('business_hours').delete().in('id', oldIds);
+    if (delErr) throw new Error(delErr.message);
   }
 }
 
@@ -475,7 +544,13 @@ export async function addAdminClosedDay(date: string, reason: string) {
     date,
     reason: reason.trim() || null,
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    throw new Error(
+      error.code === '23505'
+        ? 'Questa data è già segnata come giorno di chiusura.'
+        : error.message
+    );
+  }
 }
 
 export async function deleteAdminClosedDay(id: string) {
@@ -506,10 +581,16 @@ export async function uploadGalleryImageFile(file: File, caption: string) {
   if (uploadErr) throw new Error(uploadErr.message);
 
   const { data: urlData } = supabase.storage.from('gallery').getPublicUrl(filePath);
+  const { data: last } = await supabase
+    .from('gallery_images')
+    .select('position')
+    .order('position', { ascending: false })
+    .limit(1)
+    .maybeSingle();
   const { error: insertErr } = await supabase.from('gallery_images').insert({
     url: urlData.publicUrl,
     caption: caption.trim(),
-    position: 99,
+    position: (last?.position ?? 0) + 1,
   });
   if (insertErr) throw new Error(insertErr.message);
 }
@@ -538,11 +619,16 @@ export async function reorderAdminGallery(images: GalleryImage[]) {
     localFallbackStore.updateGalleryOrder(images);
     return;
   }
-  await Promise.all(
+  if (images.some((img) => img.id.startsWith('default-'))) {
+    throw new Error('Le foto di esempio non si possono riordinare: carica prima le tue foto.');
+  }
+  const results = await Promise.all(
     images.map((img, idx) =>
       client.from('gallery_images').update({ position: idx + 1 }).eq('id', img.id)
     )
   );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
 }
 
 export async function deleteAdminGalleryImage(id: string) {
@@ -573,5 +659,6 @@ export async function markAdminMessageRead(id: string, read: boolean) {
     localFallbackStore.markMessageRead(id, read);
     return;
   }
-  await supabase.from('contact_messages').update({ read }).eq('id', id);
+  const { error } = await supabase.from('contact_messages').update({ read }).eq('id', id);
+  if (error) throw new Error(error.message);
 }

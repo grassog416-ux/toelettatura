@@ -1,9 +1,28 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-script: "Caveat", ui-rounded, cursive;
+
+  --color-leaf: #a8cc79;
+  --color-leaf-soft: #dfeac9;
+  --color-cream: #f7f5ec;
+}
+
+/* Forest green palette for the public website only (the admin area keeps teal) */
+.public-theme {
+  --color-teal-50: #f0f5e7;
+  --color-teal-100: #e2edd0;
+  --color-teal-200: #cbdfae;
+  --color-teal-300: #b3d08e;
+  --color-teal-400: #8fb86a;
+  --color-teal-600: #3f7a4a;
+  --color-teal-700: #1f5c3d;
+  --color-teal-800: #17492f;
+  --color-teal-900: #0f3a27;
+  --color-teal-950: #09281b;
 }
 
 @layer base {
@@ -19,6 +38,13 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Curved right edge of the home hero photo */
+@media (min-width: 64rem) {
+  .hero-curve {
+    clip-path: ellipse(100% 78% at 0% 46%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

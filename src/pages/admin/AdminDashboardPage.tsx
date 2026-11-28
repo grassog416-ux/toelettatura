@@ -18,6 +18,7 @@ import {
   formatDateIT,
   formatTimeIT,
   getRomeTodayISO,
+  showError,
 } from '../../lib/formatters';
 
 export function AdminDashboardPage() {
@@ -32,7 +33,8 @@ export function AdminDashboardPage() {
   const [busyProductId, setBusyProductId] = useState<string | null>(null);
 
   const todayISO = getRomeTodayISO();
-  const weekEndISO = addDaysISO(todayISO, 7);
+  // 7 days including today
+  const weekEndISO = addDaysISO(todayISO, 6);
   const currentMonthPrefix = todayISO.slice(0, 7);
 
   const todayAppointments = useMemo(() => {
@@ -67,6 +69,8 @@ export function AdminDashboardPage() {
     try {
       await addAdminStockMovement(productId, type, 1, 'Modifica rapida da dashboard');
       await reloadAdminData();
+    } catch (err) {
+      showError(err);
     } finally {
       setBusyProductId(null);
     }
@@ -294,8 +298,12 @@ export function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={async () => {
-                    await markAdminMessageRead(msg.id, true);
-                    await reloadAdminData();
+                    try {
+                      await markAdminMessageRead(msg.id, true);
+                      await reloadAdminData();
+                    } catch (err) {
+                      showError(err);
+                    }
                   }}
                   className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 shrink-0"
                 >

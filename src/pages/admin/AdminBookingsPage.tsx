@@ -26,6 +26,8 @@ import {
   formatDateIT,
   formatTimeIT,
   getRomeTodayISO,
+  romeDateTimeToISO,
+  showError,
 } from '../../lib/formatters';
 import {
   AppointmentDetailed,
@@ -83,7 +85,12 @@ export function AdminBookingsPage() {
     const openId = searchParams.get('open');
     if (openId) {
       const found = appointments.find((a) => a.id === openId);
-      if (found) openDetail(found);
+      if (found) {
+        openDetail(found);
+        // Consume the parameter, otherwise the dialog reopens at every data reload
+        searchParams.delete('open');
+        setSearchParams(searchParams, { replace: true });
+      }
     }
   }, [searchParams, appointments]);
 
@@ -125,6 +132,8 @@ export function AdminBookingsPage() {
       await updateAdminAppointment(appt.id, { status });
       await reloadAdminData();
       setActiveAppt((prev) => (prev ? { ...prev, status } : null));
+    } catch (err) {
+      showError(err);
     } finally {
       setSavingDetail(false);
     }
@@ -144,6 +153,8 @@ export function AdminBookingsPage() {
       await reloadAdminData();
       setCompleteModalOpen(false);
       setActiveAppt(null);
+    } catch (err) {
+      showError(err);
     } finally {
       setSavingDetail(false);
     }
@@ -155,17 +166,17 @@ export function AdminBookingsPage() {
     try {
       const durationMs =
         new Date(activeAppt.end_at).getTime() - new Date(activeAppt.start_at).getTime();
-      const [y, m, d] = editDate.split('-').map(Number);
-      const [hh, mm] = editTime.split(':').map(Number);
-      const newStart = new Date(y, m - 1, d, hh, mm, 0);
-      const newEnd = new Date(newStart.getTime() + Math.max(30 * 60000, durationMs));
+      const newStart = romeDateTimeToISO(editDate, editTime);
+      const newEnd = new Date(new Date(newStart).getTime() + durationMs);
       await updateAdminAppointment(activeAppt.id, {
-        start_at: newStart.toISOString(),
+        start_at: newStart,
         end_at: newEnd.toISOString(),
         notes: editNotes,
       });
       await reloadAdminData();
       setActiveAppt(null);
+    } catch (err) {
+      showError(err);
     } finally {
       setSavingDetail(false);
     }
@@ -177,7 +188,7 @@ export function AdminBookingsPage() {
     return customers.filter(
       (c) =>
         c.owner_name.toLowerCase().includes(q) ||
-        c.phone.toLowerCase().includes(q) ||
+        c.phone.replace(/\s/g, '').includes(q.replace(/\s/g, '')) ||
         c.pets.some((p) => p.name.toLowerCase().includes(q))
     );
   }, [customers, customerSearch]);
@@ -207,10 +218,14 @@ export function AdminBookingsPage() {
             },
           ]
         );
+        customerId = created.id;
+        // Never reuse the pet selected earlier for another customer
+        petId = created.petIds[0] || null;
+        // If saving the appointment fails, a retry must reuse this customer
+        setPickedCustomerId(customerId);
+        setPickedPetId(petId || '');
+        setCreateNewCust(false);
         await reloadAdminData();
-        if (created && 'id' in created) {
-          customerId = created.id;
-        }
       }
 
       if (!customerId) {
@@ -222,15 +237,13 @@ export function AdminBookingsPage() {
         30,
         selectedServices.reduce((sum, s) => sum + s.duration_minutes, 0)
       );
-      const [y, m, d] = manualDate.split('-').map(Number);
-      const [hh, mm] = manualTime.split(':').map(Number);
-      const start = new Date(y, m - 1, d, hh, mm, 0);
-      const end = new Date(start.getTime() + totalMins * 60000);
+      const startIso = romeDateTimeToISO(manualDate, manualTime);
+      const end = new Date(new Date(startIso).getTime() + totalMins * 60000);
 
       await createAdminAppointment({
         customer_id: customerId,
         pet_id: petId,
-        start_at: start.toISOString(),
+        start_at: startIso,
         end_at: end.toISOString(),
         status: 'confirmed',
         notes: manualNotes,
@@ -241,6 +254,15 @@ export function AdminBookingsPage() {
       setNewOpen(false);
       setManualNotes('');
       setManualServiceIds([]);
+      setCustomerSearch('');
+      setPickedCustomerId('');
+      setPickedPetId('');
+      setNewOwnerName('');
+      setNewOwnerPhone('');
+      setNewPetName('');
+      setNewPetBreed('');
+      setNewPetSpecies('cane');
+      setNewPetSize('Media');
     } catch (err) {
       setManualError(err instanceof Error ? err.message : 'Errore creazione appuntamento');
     } finally {
@@ -308,6 +330,7 @@ export function AdminBookingsPage() {
             { id: 'confirmed', label: 'Confermati' },
             { id: 'completed', label: 'Completati' },
             { id: 'cancelled', label: 'Annullati' },
+            { id: 'no_show', label: 'Non presentati' },
           ].map((st) => (
             <button
               key={st.id}

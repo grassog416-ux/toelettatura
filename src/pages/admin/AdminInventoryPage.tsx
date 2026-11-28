@@ -19,7 +19,7 @@ import {
   upsertAdminProduct,
 } from '../../lib/api';
 import { PRODUCT_UNITS } from '../../lib/constants';
-import { exportToCSV, formatCurrencyIT, formatDateIT } from '../../lib/formatters';
+import { exportToCSV, formatCurrencyIT, formatDateIT, showError } from '../../lib/formatters';
 import { Product, StockMovementType } from '../../types';
 
 export function AdminInventoryPage() {
@@ -47,7 +47,10 @@ export function AdminInventoryPage() {
   const [saving, setSaving] = useState(false);
 
   // Product Detail + Stock Movement Modal
-  const [detailProduct, setDetailProduct] = useState<Product | null>(null);
+  const [detailId, setDetailProductId] = useState<string | null>(null);
+  // Derived from the loaded list, so the stock shown always matches the saved one
+  const detailProduct = products.find((p) => p.id === detailId) || null;
+  const setDetailProduct = (prod: Product | null) => setDetailProductId(prod?.id ?? null);
   const [movType, setMovType] = useState<StockMovementType>('in');
   const [movQty, setMovQty] = useState('1');
   const [movNote, setMovNote] = useState('');
@@ -121,6 +124,8 @@ export function AdminInventoryPage() {
         type === 'in' ? 'Carico rapido +1' : 'Scarico rapido -1'
       );
       await reloadAdminData();
+    } catch (err) {
+      showError(err);
     } finally {
       setBusyId(null);
     }
@@ -134,7 +139,8 @@ export function AdminInventoryPage() {
       await upsertAdminProduct({
         id: editingProduct?.id,
         name,
-        category_id: categoryId || null,
+        // Categories may still be loading when the form opens from a "new product" link
+        category_id: categoryId || categories[0]?.id || null,
         sku: sku || null,
         quantity: Number(quantity || 0),
         unit,
@@ -143,10 +149,13 @@ export function AdminInventoryPage() {
         selling_price: sellingPrice.trim() ? Number(sellingPrice.replace(',', '.')) : null,
         supplier: supplier || null,
         notes,
-        active: true,
+        active: editingProduct?.active ?? true,
+        image_url: editingProduct?.image_url ?? null,
       });
       await reloadAdminData();
       setFormOpen(false);
+    } catch (err) {
+      showError(err);
     } finally {
       setSaving(false);
     }
@@ -161,18 +170,8 @@ export function AdminInventoryPage() {
       await reloadAdminData();
       setMovNote('');
       setMovQty('1');
-      // Update detailProduct quantity view
-      setDetailProduct((prev) => {
-        if (!prev) return null;
-        const q = Number(movQty || 1);
-        const updatedQty =
-          movType === 'in'
-            ? prev.quantity + q
-            : movType === 'out'
-              ? Math.max(0, prev.quantity - q)
-              : Math.max(0, q);
-        return { ...prev, quantity: updatedQty };
-      });
+    } catch (err) {
+      showError(err);
     } finally {
       setMovSaving(false);
     }
@@ -222,7 +221,12 @@ export function AdminInventoryPage() {
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' },
         });
-        if (videoRef.current && active) {
+        if (!active) {
+          // Dialog closed while waiting for permission: release the camera
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
           // @ts-expect-error BarcodeDetector is experimental in standard TS DOM lib
@@ -670,9 +674,13 @@ export function AdminInventoryPage() {
               <button
                 type="button"
                 onClick={async () => {
-                  await deleteAdminProduct(detailProduct.id);
-                  await reloadAdminData();
-                  setDetailProduct(null);
+                  try {
+                    await deleteAdminProduct(detailProduct.id);
+                    await reloadAdminData();
+                    setDetailProduct(null);
+                  } catch (err) {
+                    showError(err);
+                  }
                 }}
                 className="min-h-[42px] px-4 rounded-xl border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-50 inline-flex items-center gap-1"
               >
