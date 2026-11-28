@@ -8,8 +8,9 @@ import {
   Service,
 } from '../types';
 
-export const HOME_BATH_IMAGE_PATH = '/src/assets/images/gallery_poodle_bath_1795784498863.jpg';
-export const HOME_CAT_IMAGE_PATH = '/src/assets/images/gallery_cat_grooming_1795784499825.jpg';
+// Cropped from the design mock-up: replace with higher resolution photos when available
+export const HOME_BATH_IMAGE_PATH = '/src/assets/images/home_dog_bath.jpg';
+export const HOME_CAT_IMAGE_PATH = '/src/assets/images/home_cat.jpg';
 export const ABOUT_IMAGE_PATH = '/src/assets/images/about_interior_clean_1795784525739.jpg';
 
 export const DEFAULT_GALLERY_IMAGES: GalleryImage[] = [

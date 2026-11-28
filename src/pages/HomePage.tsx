@@ -59,9 +59,9 @@ export function HomePage() {
           <div className="hero-curve absolute inset-0">
             <SafeImage
               src={HOME_BATH_IMAGE_PATH}
-              alt="Barboncino avvolto in un asciugamano dopo il bagno"
+              alt="Cane felice durante il bagno con la schiuma"
               loading="eager"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover object-left"
             />
           </div>
         </div>
@@ -69,26 +69,43 @@ export function HomePage() {
         <PawPrint aria-hidden="true" className="absolute right-[27%] top-10 hidden lg:block w-14 h-14 rotate-12 text-leaf/40 fill-leaf/40" />
         <PawPrint aria-hidden="true" className="absolute right-6 bottom-24 hidden lg:block w-10 h-10 -rotate-12 text-leaf/40 fill-leaf/40" />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-20 lg:py-20 lg:pb-28 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-6 items-center">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-20 lg:pt-6 lg:pb-14 lg:min-h-[clamp(470px,calc(100svh-270px),600px)] grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-6 items-center content-center">
           <div className="lg:col-start-5 lg:col-span-5">
             <p className="inline-flex items-center gap-2 rounded-full border border-leaf bg-leaf-soft/60 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-teal-900">
               <Scissors className="w-4 h-4" aria-hidden="true" />
               Toelettatura professionale
             </p>
             <h1
-              className="mt-5 font-display font-extrabold text-teal-950 tracking-tight leading-[1.18]"
-              style={{ fontSize: 'clamp(2rem, 2.85vw, 2.55rem)' }}
+              className="mt-4 font-display font-extrabold text-teal-950 tracking-tight leading-[1.18]"
+              style={{ fontSize: 'clamp(1.7rem, 2.85vw, 2.55rem)' }}
             >
-              Benessere, cura <br className="hidden xl:block" />
-              e stile per il tuo <br className="hidden xl:block" />
-              <span className="box-decoration-clone rounded-lg bg-leaf/60 px-2">
+              Benessere, cura <br className="hidden lg:block" />
+              e stile per il tuo{' '}
+              <Heart
+                className="hidden lg:inline-block ml-3 w-9 h-9 rotate-12 align-middle"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <br className="hidden lg:block" />
+              <span className="relative isolate inline-block px-2">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 400 60"
+                  preserveAspectRatio="none"
+                  className="absolute inset-0 -z-10 h-full w-full text-leaf/60"
+                >
+                  <path
+                    fill="currentColor"
+                    d="M6 15C70 6 150 11 214 7S338 3 396 9l-5 9 8 6-7 12 4 11c-70 8-132 3-206 8S66 52 8 56l5-10-11-7 8-12Z"
+                  />
+                </svg>
                 amico a quattro zampe.
               </span>
             </h1>
-            <p className="mt-5 text-lg text-slate-700 max-w-sm">
+            <p className="mt-4 text-lg text-slate-700 max-w-sm">
               Servizi su misura per cani e gatti, nel cuore di Catania.
             </p>
-            <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-4">
+            <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-4">
               <Link
                 to="/prenota"
                 className="min-h-[52px] inline-flex items-center gap-2.5 rounded-full bg-teal-900 hover:bg-teal-700 px-7 text-white font-bold transition-colors"
@@ -126,8 +143,8 @@ export function HomePage() {
       </section>
 
       {/* 2. Floating figures bar */}
-      <div className="relative z-10 -mt-12 max-w-4xl mx-auto px-4">
-        <dl className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.5fr] divide-y sm:divide-y-0 sm:divide-x divide-slate-200 rounded-[2rem] sm:rounded-full bg-white px-6 sm:px-8 py-2 sm:py-5 shadow-xl shadow-teal-950/10">
+      <div className="relative z-10 -mt-14 max-w-[53rem] mx-auto px-4">
+        <dl className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.5fr] divide-y sm:divide-y-0 sm:divide-x divide-slate-200 rounded-[2rem] sm:rounded-full bg-white px-6 sm:px-8 py-2 sm:py-4 shadow-xl shadow-teal-950/10">
           {STATS.map(({ icon: Icon, value, label }) => (
             <div key={label} className="flex items-center sm:justify-center gap-3 py-3 sm:py-0">
               <Icon className="w-8 h-8 text-teal-700" strokeWidth={1.6} aria-hidden="true" />
@@ -148,31 +165,37 @@ export function HomePage() {
       </div>
 
       {/* 3. "Why us" band with wave edge and cat photo */}
-      <section className="relative -mt-8">
-        <svg aria-hidden="true" viewBox="0 0 1440 90" preserveAspectRatio="none" className="block w-full h-16 sm:h-24 text-teal-900">
+      <section className="relative -mt-6">
+        <svg aria-hidden="true" viewBox="0 0 1440 90" preserveAspectRatio="none" className="block w-full h-14 sm:h-16 text-teal-900">
           <path fill="currentColor" d="M0 18C240 96 470 92 760 56S1220 6 1440 34V90H0Z" />
         </svg>
         <div className="relative bg-teal-900 -mt-px">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-12 lg:pr-[320px] flex flex-col lg:flex-row lg:items-center gap-8">
-            <h2 className="font-script text-4xl sm:text-5xl font-bold leading-[0.95] text-white -rotate-3 lg:w-48 shrink-0">
-              Perché <br className="hidden lg:block" />
-              sceglierci?
-              <ArrowRight className="inline-block ml-2 w-8 h-8 text-leaf" aria-hidden="true" />
-            </h2>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-2 pb-8 lg:pb-5 lg:pr-[290px] flex flex-col lg:flex-row lg:items-center gap-6 lg:gap-8">
+            <div className="relative shrink-0 lg:w-48 -rotate-3">
+              <h2 className="font-script text-4xl font-bold leading-[0.95] text-white">
+                Perché <br className="hidden lg:block" />
+                sceglierci?
+              </h2>
+              {/* Hand-drawn underline and arrow */}
+              <svg aria-hidden="true" viewBox="0 0 190 24" fill="none" className="mt-1 w-44 h-6 text-leaf">
+                <path d="M3 16C42 6 98 5 168 11" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                <path d="M156 3l15 8-14 9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
             <ul className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-4">
               {REASONS.map(({ icon: Icon, title }) => (
-                <li key={title} className="flex items-center gap-3 rounded-2xl border border-leaf/50 bg-white/5 px-4 py-4">
-                  <Icon className="w-9 h-9 shrink-0 text-leaf" strokeWidth={1.5} aria-hidden="true" />
-                  <span className="text-sm font-bold leading-snug text-white">{title}</span>
+                <li key={title} className="flex items-center gap-3 rounded-2xl border border-leaf/50 bg-white/5 px-4 lg:px-2.5 xl:px-4 py-3.5">
+                  <Icon className="w-9 h-9 lg:w-7 lg:h-7 xl:w-9 xl:h-9 shrink-0 text-leaf" strokeWidth={1.5} aria-hidden="true" />
+                  <span className="text-sm lg:text-xs xl:text-sm font-bold leading-snug text-white">{title}</span>
                 </li>
               ))}
             </ul>
           </div>
-          <div className="h-64 lg:absolute lg:right-0 lg:bottom-0 lg:h-[150%] lg:w-[290px] overflow-hidden lg:rounded-tl-[10rem]">
+          <div className="h-64 overflow-hidden rounded-tl-[7rem] lg:absolute lg:right-0 lg:bottom-0 lg:h-[250px] lg:w-[270px] lg:rounded-tl-[10rem]">
             <SafeImage
               src={HOME_CAT_IMAGE_PATH}
-              alt="Gatto grigio durante la spazzolatura"
-              className="w-full h-full object-cover object-[68%_50%]"
+              alt="Gatto tigrato sereno in salone"
+              className="w-full h-full object-cover"
             />
           </div>
         </div>
